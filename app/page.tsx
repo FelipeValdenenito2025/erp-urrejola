@@ -174,6 +174,35 @@ export default function Dashboard() {
     cargar()
   }
 
+  // ── Exportar abonos de hitos (ingresos) para conciliar contra la cartola bancaria ──
+  async function exportarAbonosConciliacion() {
+    try {
+      const { data: abonos, error } = await supabase
+        .from('abonos')
+        .select('monto, fecha, hito_id, hitos!inner(descripcion, proyecto_id, proyectos(nombre, cliente, rut))')
+        .not('hito_id', 'is', null)
+        .order('fecha', { ascending: true })
+
+      if (error) throw new Error(error.message)
+
+      const filas = (abonos || []).map((a: any) => ({
+        Fecha: a.fecha,
+        Monto: a.monto,
+        RUT: a.hitos?.proyectos?.rut || '',
+        Cliente: a.hitos?.proyectos?.cliente || '',
+        Proyecto: a.hitos?.proyectos?.nombre || '',
+        Hito: a.hitos?.descripcion || '',
+      }))
+
+      const wb = XLSX.utils.book_new()
+      const ws = XLSX.utils.json_to_sheet(filas)
+      XLSX.utils.book_append_sheet(wb, ws, 'Abonos')
+      XLSX.writeFile(wb, `Conciliacion_Abonos_${new Date().getTime()}.xlsx`)
+    } catch (e: any) {
+      alert('Error al exportar: ' + e.message)
+    }
+  }
+
   async function exportarExcelMultiple() {
     try {
       const { data: hitos } = await supabase.from('hitos').select('*, abonos(*)').in('proyecto_id', excelSeleccionados)
@@ -338,6 +367,10 @@ export default function Dashboard() {
                   </button>
                 ))}
               </div>
+              <button onClick={exportarAbonosConciliacion}
+                style={{ background:'#0d47a1', color:'white', border:'none', padding:'7px 14px', borderRadius:'8px', cursor:'pointer', fontSize:'13px', fontWeight:'600', whiteSpace:'nowrap' as const }}>
+                🏦 Conciliación
+              </button>
               <button onClick={() => { setExcelSeleccionados(proyectos.map(p=>p.id)); setShowExcelModal(true) }}
                 style={{ background:'#198754', color:'white', border:'none', padding:'7px 14px', borderRadius:'8px', cursor:'pointer', fontSize:'13px', fontWeight:'600', whiteSpace:'nowrap' as const }}>
                 📥 Excel
