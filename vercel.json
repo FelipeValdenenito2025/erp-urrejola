@@ -1,8 +1,1 @@
-{
-  "crons": [
-    {
-      "path": "/api/alerta-facturas-pendientes",
-      "schedule": "0 8 * * 1-5"
-    }
-  ]
-}
+{}
