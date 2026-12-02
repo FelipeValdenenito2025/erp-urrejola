@@ -9,18 +9,30 @@ const supabaseAdmin = createClient(
 
 const ADMIN_EMAIL = 'fvaldebenito@aacadvisory.cl'
 
+// Solo el administrador principal puede usar esta API.
+async function verificarAdmin(req: NextRequest): Promise<boolean> {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  if (!token) return false
+  const { data, error } = await supabaseAdmin.auth.getUser(token)
+  return !error && data.user?.email === ADMIN_EMAIL
+}
+
 export async function GET(req: NextRequest) {
   try {
-    const { data: { users }, error } = await supabaseAdmin.auth.admin.listUsers()
+    if (!(await verificarAdmin(req))) {
+      return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+    }
+    const { data: { users }, error } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 })
     if (error) throw error
 
     const lista = users.map(u => ({
-      id:            u.id,
-      email:         u.email,
-      created_at:    u.created_at,
-      last_sign_in:  u.last_sign_in_at,
-      confirmed:     !!u.confirmed_at,
-      banned:        u.banned_until ? new Date(u.banned_until) > new Date() : false,
+      id:              u.id,
+      email:           u.email,
+      created_at:      u.created_at,
+      last_sign_in:    u.last_sign_in_at,
+      confirmed:       !!u.confirmed_at,
+      banned:          u.banned_until ? new Date(u.banned_until) > new Date() : false,
+      puede_facturas:  u.app_metadata?.puede_enviar_facturas === true,
     }))
 
     return NextResponse.json({ users: lista })
@@ -31,16 +43,50 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { action, email, userId } = await req.json()
+    if (!(await verificarAdmin(req))) {
+      return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+    }
 
-    if (action === 'invite') {
-  // Invitar usuario — Supabase manda email automático
-  const { data, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: 'https://erp-02-two.vercel.app/reset-password'
-  })
-  if (error) throw error
-  return NextResponse.json({ success: true, user: data.user })
-}
+    const { action, email, userId, password, puedeFacturas } = await req.json()
+
+    // Crear usuario con contraseña definida por el admin (no se envía ningún correo)
+    if (action === 'create') {
+      if (!email || !password) {
+        return NextResponse.json({ error: 'Email y contraseña son obligatorios.' }, { status: 400 })
+      }
+      if (String(password).length < 8) {
+        return NextResponse.json({ error: 'La contraseña debe tener al menos 8 caracteres.' }, { status: 400 })
+      }
+      const { data, error } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        app_metadata: { puede_enviar_facturas: !!puedeFacturas },
+      })
+      if (error) throw error
+      return NextResponse.json({ success: true, user: data.user })
+    }
+
+    // Cambiar contraseña de un usuario existente
+    if (action === 'set_password') {
+      if (!password || String(password).length < 8) {
+        return NextResponse.json({ error: 'La contraseña debe tener al menos 8 caracteres.' }, { status: 400 })
+      }
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password })
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    // Permitir / quitar el botón de enviar facturas
+    if (action === 'set_permiso_facturas') {
+      const { data: actual, error: errGet } = await supabaseAdmin.auth.admin.getUserById(userId)
+      if (errGet) throw errGet
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        app_metadata: { ...(actual.user?.app_metadata || {}), puede_enviar_facturas: !!puedeFacturas },
+      })
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
 
     if (action === 'delete') {
       if (email === ADMIN_EMAIL) {

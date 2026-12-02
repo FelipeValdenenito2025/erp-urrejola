@@ -2,9 +2,27 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
+const ADMINS = ['fvaldebenito@aacadvisory.cl', 'vjimenez@aacadvisory.cl']
+
+// Solo admins o usuarios con app_metadata.puede_enviar_facturas = true
+async function usuarioAutorizado(req: NextRequest): Promise<boolean> {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  if (!token) return false
+  const { createClient } = await import('@supabase/supabase-js')
+  const admin = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  )
+  const { data, error } = await admin.auth.getUser(token)
+  if (error || !data.user) return false
+  return ADMINS.includes(data.user.email || '') || data.user.app_metadata?.puede_enviar_facturas === true
+}
 
 export async function POST(req: NextRequest) {
   try {
+    if (!(await usuarioAutorizado(req))) {
+      return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+    }
     const { proyecto, hitos, emailDestino, nombreDestino } = await req.json()
 
     const hitosRows = hitos.map((h: any) => `

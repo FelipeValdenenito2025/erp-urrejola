@@ -25,12 +25,13 @@ type Proyecto = {
 type Props = {
   proyecto: Proyecto
   usuarioEmail: string
+  permitido?: boolean
   onClose: () => void
 }
 
 const fmt = (n: number) => '$' + (n || 0).toLocaleString('es-CL')
 
-export default function ModalEnviarFacturas({ proyecto, usuarioEmail, onClose }: Props) {
+export default function ModalEnviarFacturas({ proyecto, usuarioEmail, permitido = false, onClose }: Props) {
   const [documentos, setDocumentos] = useState<DocumentoEnviar[]>([])
   const [cargando, setCargando] = useState(true)
 
@@ -68,8 +69,8 @@ export default function ModalEnviarFacturas({ proyecto, usuarioEmail, onClose }:
   const [error, setError] = useState('')
   const [enviado, setEnviado] = useState(false)
 
-  // Solo admin puede usar esto
-  if (!ADMINS.includes(usuarioEmail)) return null
+  // Solo admins o usuarios con permiso explícito
+  if (!ADMINS.includes(usuarioEmail) && !permitido) return null
 
   function toggleSeleccion(id: string) {
     setSeleccionados(prev =>
@@ -88,9 +89,13 @@ export default function ModalEnviarFacturas({ proyecto, usuarioEmail, onClose }:
         .filter(d => seleccionados.includes(d.id))
         .map(d => ({ id: d.hito_id, descripcion: d.descripcion, monto: d.monto, link_factura: d.link }))
 
+      const { data: { session } } = await supabase.auth.getSession()
       const res = await fetch('/api/enviar-facturas-cliente', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session?.access_token || ''}`,
+        },
         body: JSON.stringify({
           proyecto: { nombre: proyecto.nombre, cliente: proyecto.cliente },
           hitos: documentosEnviar,

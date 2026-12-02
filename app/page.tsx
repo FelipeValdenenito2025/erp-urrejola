@@ -129,6 +129,7 @@ export default function Dashboard() {
   const [filtro, setFiltro] = useState('todos')
   const [busqueda, setBusqueda] = useState('')
   const [tab, setTab] = useState('proyectos')
+  const puedeEnviarFacturas = ADMINS.includes(user?.email || '') || user?.app_metadata?.puede_enviar_facturas === true
 
   useEffect(() => { init() }, [])
 
@@ -444,7 +445,7 @@ export default function Dashboard() {
                             style={{ fontSize:'11px', padding:'2px 9px', borderRadius:'5px', border:'none', background:'#dc3545', color:'white', cursor:'pointer', fontWeight:'600' }}>
                             🗑 Eliminar
                           </button>
-                          {ADMINS.includes(user?.email || '') && (
+                          {puedeEnviarFacturas && (
                             <button
                               onClick={e => { e.stopPropagation(); setProyectoEnviarFacturas(p) }}
                               style={{ fontSize:'11px', padding:'2px 9px', borderRadius:'5px', border:'none', background:'linear-gradient(135deg,#e8511a,#c94415)', color:'white', cursor:'pointer', fontWeight:'600' }}>
@@ -572,6 +573,7 @@ export default function Dashboard() {
         <ModalEnviarFacturas
           proyecto={{ id: proyectoEnviarFacturas.id, nombre: proyectoEnviarFacturas.nombre, cliente: proyectoEnviarFacturas.cliente, email: proyectoEnviarFacturas.email || '', moneda: proyectoEnviarFacturas.moneda }}
           usuarioEmail={user?.email || ''}
+          permitido={puedeEnviarFacturas}
           onClose={() => setProyectoEnviarFacturas(null)}
         />
       )}
