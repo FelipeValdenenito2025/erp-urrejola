@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
 await resend.emails.send({
   from:    'ERP Urrejola <erp@aacadvisory.cl>',
   to:      'fvaldebenito@aacadvisory.cl',
-  cc:      usuarioEmail !== 'fvaldebenito@aacadvisory.cl' ? usuarioEmail : undefined,
+  cc:      Array.from(new Set([usuarioEmail, 'efernandez@aacadvisory.cl'].filter(e => e && e !== 'fvaldebenito@aacadvisory.cl'))),
   subject: `📄 Solicitud ${solicitud.tipo_doc} — ${solicitud.nombre_proyecto} [HITO: ${solicitud.id_hito}]`,
   html:    htmlEmail,
 })
