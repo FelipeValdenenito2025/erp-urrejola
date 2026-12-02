@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
     await resend.emails.send({
       from:    'AA&C Auditores <erp@aacadvisory.cl>',
       to:      emailDestino,
-      cc:      ['fvaldebenito@aacadvisory.cl', 'vjimenez@aacadvisory.cl', '	elias@solarfotovoltaica.cl'],
+      cc:      ['fvaldebenito@aacadvisory.cl', 'vjimenez@aacadvisory.cl', 'efernandez@aacadvisory.cl', 'elias@solarfotovoltaica.cl'],
       subject: `📄 Documentos Tributarios — ${proyecto.nombre}`,
       html,
     })
