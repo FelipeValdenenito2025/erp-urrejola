@@ -13,25 +13,35 @@ export default function ResetPasswordPage() {
   const [listo, setListo] = useState(false)
   const [sesionLista, setSesionLista] = useState(false)
 
+  const [enlaceInvalido, setEnlaceInvalido] = useState(false)
+
   useEffect(() => {
-    // Supabase pone el token en el hash de la URL
-    // onAuthStateChange lo detecta automáticamente
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (event === 'PASSWORD_RECOVERY') {
-          setSesionLista(true)
-        }
+    // El enlace trae el token en la URL; Supabase lo convierte en sesión al cargar.
+    // El evento PASSWORD_RECOVERY puede dispararse antes de suscribirnos, por eso
+    // también revisamos la sesión directamente y damos un plazo antes de marcar error.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && session)) {
+        setSesionLista(true)
       }
-    )
-    return () => subscription.unsubscribe()
+    })
+
+    const revisar = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session) setSesionLista(true)
+    }
+    revisar()
+    const t1 = setTimeout(revisar, 1500)
+    const t2 = setTimeout(() => setEnlaceInvalido(true), 6000)
+
+    return () => { subscription.unsubscribe(); clearTimeout(t1); clearTimeout(t2) }
   }, [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
 
-    if (password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres.')
+    if (password.length < 8) {
+      setError('La contraseña debe tener al menos 8 caracteres.')
       return
     }
     if (password !== confirm) {
@@ -88,6 +98,17 @@ export default function ResetPasswordPage() {
                 Redirigiendo al login en unos segundos...
               </p>
             </div>
+          ) : !sesionLista && enlaceInvalido ? (
+            <div style={{ textAlign: 'center', padding: '20px 0' }}>
+              <div style={{ fontSize: '32px', marginBottom: '12px' }}>⚠️</div>
+              <p style={{ color: '#6c757d', fontSize: '14px', marginBottom: '16px' }}>
+                El enlace no es válido o ya venció. Solicita uno nuevo desde el login.
+              </p>
+              <button onClick={() => router.replace('/login')}
+                style={{ background: 'none', border: 'none', color: '#003366', cursor: 'pointer', fontSize: '14px', fontWeight: 600 }}>
+                ← Ir al login
+              </button>
+            </div>
           ) : !sesionLista ? (
             <div style={{ textAlign: 'center', padding: '20px 0' }}>
               <div style={{ fontSize: '32px', marginBottom: '12px' }}>⏳</div>
@@ -115,7 +136,7 @@ export default function ResetPasswordPage() {
                   type="password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder="Mínimo 8 caracteres"
                   required
                   style={{
                     width: '100%', padding: '10px 14px', fontSize: '14px',

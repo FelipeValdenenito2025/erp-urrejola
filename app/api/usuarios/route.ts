@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
         email,
         password,
         email_confirm: true,
-        app_metadata: { puede_enviar_facturas: !!puedeFacturas },
+        app_metadata: { puede_enviar_facturas: !!puedeFacturas, debe_cambiar_password: true },
       })
       if (error) throw error
       return NextResponse.json({ success: true, user: data.user })
@@ -72,7 +72,12 @@ export async function POST(req: NextRequest) {
       if (!password || String(password).length < 8) {
         return NextResponse.json({ error: 'La contraseña debe tener al menos 8 caracteres.' }, { status: 400 })
       }
-      const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password })
+      const { data: actual, error: errGet } = await supabaseAdmin.auth.admin.getUserById(userId)
+      if (errGet) throw errGet
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        password,
+        app_metadata: { ...(actual.user?.app_metadata || {}), debe_cambiar_password: true },
+      })
       if (error) throw error
       return NextResponse.json({ success: true })
     }

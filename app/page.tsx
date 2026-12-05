@@ -136,6 +136,7 @@ export default function Dashboard() {
   async function init() {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) { window.location.href = '/login'; return }
+    if (session.user.app_metadata?.debe_cambiar_password === true) { window.location.href = '/cambiar-password'; return }
     setUser(session.user)
     await cargar()
     setLoading(false)

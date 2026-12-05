@@ -33,9 +33,17 @@ export default function LoginPage() {
     setLoading(true)
     setError('')
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`
-    })
+    let error: any = null
+    try {
+      const res = await fetch('/api/recuperar-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+      if (!res.ok) error = true
+    } catch {
+      error = true
+    }
 
     if (error) {
       setError('No se pudo enviar el correo. Verifica el email ingresado.')
@@ -98,7 +106,7 @@ export default function LoginPage() {
               <div style={{ fontSize: '48px', marginBottom: '16px' }}>📧</div>
               <h3 style={{ color: '#003366', marginBottom: '8px' }}>Correo enviado</h3>
               <p style={{ color: '#6c757d', fontSize: '14px', marginBottom: '24px' }}>
-                Revisa tu bandeja de entrada y sigue las instrucciones para restablecer tu contraseña.
+                Si el correo está registrado, recibirás un enlace para restablecer tu contraseña (revisa también spam). El enlace vence en 1 hora.
               </p>
               <button
                 onClick={() => { setModo('login'); setResetEnviado(false) }}

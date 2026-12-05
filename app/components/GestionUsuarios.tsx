@@ -16,6 +16,18 @@ type Usuario = {
   puede_facturas: boolean
 }
 
+function generarPassword(largo = 14): string {
+  // Sin caracteres ambiguos (0/O, 1/l/I) para que sea fácil de dictar o copiar
+  const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!#$%&*?'
+  const buf = new Uint32Array(largo)
+  crypto.getRandomValues(buf)
+  return Array.from(buf, n => alfabeto[n % alfabeto.length]).join('')
+}
+
+async function copiar(texto: string) {
+  try { await navigator.clipboard.writeText(texto); return true } catch { return false }
+}
+
 async function authHeaders(): Promise<Record<string, string>> {
   const { data: { session } } = await supabase.auth.getSession()
   return {
@@ -28,7 +40,7 @@ export default function GestionUsuarios({ usuarioEmail }: { usuarioEmail: string
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [loading, setLoading] = useState(true)
   const [emailNuevo, setEmailNuevo] = useState('')
-  const [passwordNuevo, setPasswordNuevo] = useState('')
+  const [passwordNuevo, setPasswordNuevo] = useState(() => generarPassword())
   const [facturasNuevo, setFacturasNuevo] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [mensaje, setMensaje] = useState<{ tipo: 'success' | 'error', texto: string } | null>(null)
@@ -66,9 +78,10 @@ export default function GestionUsuarios({ usuarioEmail }: { usuarioEmail: string
       })
       const data = await res.json()
       if (data.error) throw new Error(data.error)
-      setMensaje({ tipo: 'success', texto: `Usuario ${emailNuevo} creado. Ya puede iniciar sesión con la contraseña que definiste.` })
+      const copiada = await copiar(passwordNuevo)
+      setMensaje({ tipo: 'success', texto: `Usuario ${emailNuevo} creado. Contraseña temporal: ${passwordNuevo}${copiada ? ' (copiada al portapapeles)' : ''}. Deberá cambiarla al iniciar sesión por primera vez.` })
       setEmailNuevo('')
-      setPasswordNuevo('')
+      setPasswordNuevo(generarPassword())
       setFacturasNuevo(false)
       cargar()
     } catch (e: any) {
@@ -95,8 +108,13 @@ export default function GestionUsuarios({ usuarioEmail }: { usuarioEmail: string
   }
 
   async function cambiarPassword(u: Usuario) {
-    const nueva = window.prompt(`Nueva contraseña para ${u.email} (mínimo 8 caracteres):`)
-    if (!nueva) return
+    const ok = await confirmar({
+      titulo: 'Generar nueva contraseña',
+      mensaje: `Se generará una contraseña aleatoria para ${u.email}. La actual dejará de funcionar y deberá cambiarla al iniciar sesión.`,
+      labelConfirmar: '🔑 Generar',
+    })
+    if (!ok) return
+    const nueva = generarPassword()
     setMensaje(null)
     try {
       const res = await fetch('/api/usuarios', {
@@ -106,7 +124,8 @@ export default function GestionUsuarios({ usuarioEmail }: { usuarioEmail: string
       })
       const data = await res.json()
       if (data.error) throw new Error(data.error)
-      setMensaje({ tipo: 'success', texto: `Contraseña de ${u.email} actualizada.` })
+      const copiada = await copiar(nueva)
+      setMensaje({ tipo: 'success', texto: `Nueva contraseña temporal de ${u.email}: ${nueva}${copiada ? ' (copiada al portapapeles)' : ''}. Deberá cambiarla al entrar.` })
     } catch (e: any) {
       setMensaje({ tipo: 'error', texto: e.message })
     }
@@ -162,7 +181,7 @@ export default function GestionUsuarios({ usuarioEmail }: { usuarioEmail: string
           ➕ Crear nuevo usuario
         </div>
         <div style={{ fontSize:'13px', color:'#6c757d', marginBottom:'14px' }}>
-          Define el correo y la contraseña. No se envía ningún email: entrégale la contraseña al usuario por el medio que prefieras.
+          Se genera una contraseña aleatoria (puedes regenerarla). No se envía ningún email: entrégale la contraseña al usuario. Al iniciar sesión por primera vez, el sistema le pedirá cambiarla.
         </div>
 
         {mensaje && (
@@ -189,8 +208,12 @@ export default function GestionUsuarios({ usuarioEmail }: { usuarioEmail: string
             minLength={8}
             required
             autoComplete="off"
-            style={{ flex:'1 1 160px', padding:'9px 14px', fontSize:'14px', border:'1px solid #d1d5db', borderRadius:'8px', outline:'none' }}
+            style={{ flex:'1 1 160px', padding:'9px 14px', fontSize:'14px', border:'1px solid #d1d5db', borderRadius:'8px', outline:'none', fontFamily:'monospace' }}
           />
+          <button type="button" onClick={()=>setPasswordNuevo(generarPassword())}
+            style={{ padding:'9px 12px', background:'white', color:'#003366', border:'1px solid #003366', borderRadius:'8px', cursor:'pointer', fontSize:'13px', fontWeight:'600', whiteSpace:'nowrap' as const }}>
+            🎲 Generar
+          </button>
           <label style={{ display:'flex', alignItems:'center', gap:'6px', fontSize:'13px', color:'#374151', cursor:'pointer', whiteSpace:'nowrap' as const }}>
             <input type="checkbox" checked={facturasNuevo} onChange={e=>setFacturasNuevo(e.target.checked)} />
             📨 Puede enviar facturas
